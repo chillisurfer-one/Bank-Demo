@@ -47,6 +47,7 @@ import org.apache.fineract.infrastructure.security.utils.ColumnValidator;
 import org.apache.fineract.portfolio.client.data.ClientCollateralManagementData;
 import org.apache.fineract.portfolio.client.data.ClientData;
 import org.apache.fineract.portfolio.client.data.ClientNonPersonData;
+import org.apache.fineract.portfolio.client.data.ClientPerformanceData;
 import org.apache.fineract.portfolio.client.data.ClientTimelineData;
 import org.apache.fineract.portfolio.client.domain.Client;
 import org.apache.fineract.portfolio.client.domain.ClientEnumerations;
@@ -601,6 +602,28 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
         return clientRepositoryWrapper.findIdByExternalId(externalId);
     }
 
+    @Override
+    public ClientPerformanceData retrieveClientPerformance(final Long clientId) {
+        try {
+            final String sql = """
+                    SELECT
+                        COUNT(l.id) as activeLoans,
+                        COALESCE(SUM(l.principal_outstanding_derived + l.interest_outstanding_derived + l.fee_charges_outstanding_derived + l.penalty_charges_outstanding_derived), 0) as totalOutstandingBalance
+                    FROM m_client c
+                    LEFT JOIN m_loan l ON l.client_id = c.id AND l.loan_status_id = 300
+                    WHERE c.id = ?
+                    GROUP BY c.id
+                    """;
+            return this.jdbcTemplate.queryForObject(sql, (rs, rowNum) -> {
+                final Integer activeLoans = rs.getInt("activeLoans");
+                final BigDecimal totalOutstandingBalance = rs.getBigDecimal("totalOutstandingBalance");
+                return ClientPerformanceData.instance(activeLoans, totalOutstandingBalance);
+            }, clientId);
+        } catch (EmptyResultDataAccessException e) {
+            throw new ClientNotFoundException(clientId, e);
+        }
+    }
+
     private static final class ClientToDataMapper implements RowMapper<ClientData> {
 
         private final String schema;
@@ -773,5 +796,4 @@ public class ClientReadPlatformServiceImpl implements ClientReadPlatformService 
 
         }
     }
-
 }
