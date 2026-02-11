@@ -24,6 +24,7 @@ import org.apache.fineract.infrastructure.core.domain.ExternalId;
 import org.apache.fineract.infrastructure.core.service.Page;
 import org.apache.fineract.infrastructure.core.service.SearchParameters;
 import org.apache.fineract.portfolio.client.data.ClientData;
+import org.apache.fineract.portfolio.client.data.ClientPerformanceData;
 
 public interface ClientReadPlatformService {
 
@@ -59,5 +60,7 @@ public interface ClientReadPlatformService {
     LocalDate retrieveClientTransferProposalDate(Long clientId);
 
     Long retrieveClientIdByExternalId(ExternalId externalId);
+
+    ClientPerformanceData retrieveClientPerformance(Long clientId);
 
 }
