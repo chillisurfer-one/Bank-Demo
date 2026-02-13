@@ -89,7 +89,9 @@ public class StandingInstructionDataValidator {
         final String json = command.json();
 
         if (StringUtils.isBlank(json)) {
-            throw new InvalidJsonException();
+            final List<ApiParameterError> errors = new ArrayList<>();
+            errors.add(ApiParameterError.generalError("validation.msg.json.empty", "The request body cannot be empty."));
+            throw new PlatformApiDataValidationException(errors);
         }
 
         final Type typeOfMap = new TypeToken<Map<String, Object>>() {}.getType();
@@ -115,8 +117,16 @@ public class StandingInstructionDataValidator {
         baseDataValidator.reset().parameter(StandingInstructionApiConstants.validTillParamName).value(validTill)
                 .validateDateAfter(validFrom);
 
-        final BigDecimal transferAmount = this.fromApiJsonHelper
-                .extractBigDecimalWithLocaleNamed(StandingInstructionApiConstants.amountParamName, element);
+        BigDecimal transferAmount = null;
+        try {
+            transferAmount = this.fromApiJsonHelper.extractBigDecimalWithLocaleNamed(StandingInstructionApiConstants.amountParamName,
+                    element);
+        } catch (InvalidJsonException e) {
+            final List<ApiParameterError> errors = new ArrayList<>();
+            errors.add(ApiParameterError.parameterError("validation.msg.invalid.amount", "The parameter amount is invalid.",
+                    StandingInstructionApiConstants.amountParamName, null));
+            throw new PlatformApiDataValidationException(errors);
+        }
 
         if (transferAmount != null) {
             baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).positiveAmount();
@@ -149,7 +159,15 @@ public class StandingInstructionDataValidator {
 
         boolean isPeriodic = false;
         if (recurrenceType != null) {
-            isPeriodic = AccountTransferRecurrenceType.fromInt(recurrenceType).isPeriodicRecurrence();
+            AccountTransferRecurrenceType recurrenceEnum = AccountTransferRecurrenceType.fromInt(recurrenceType);
+            if (recurrenceEnum == null) {
+                final List<ApiParameterError> errors = new ArrayList<>();
+                errors.add(ApiParameterError.parameterError("validation.msg.invalid.recurrence.type",
+                        "The parameter recurrenceType is invalid.", StandingInstructionApiConstants.recurrenceTypeParamName,
+                        recurrenceType));
+                throw new PlatformApiDataValidationException(errors);
+            }
+            isPeriodic = recurrenceEnum.isPeriodicRecurrence();
         }
 
         final Integer recurrenceFrequency = this.fromApiJsonHelper
@@ -173,17 +191,20 @@ public class StandingInstructionDataValidator {
             }
         }
 
-        final Integer recurrenceInterval = this.fromApiJsonHelper
-                .extractIntegerNamed(StandingInstructionApiConstants.recurrenceIntervalParamName, element, Locale.getDefault());
-        if (isPeriodic) {
-            if (isRecurrenceRequired(standingInstructionType)) {
-                baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceIntervalParamName).value(recurrenceInterval)
-                        .notNull();
-                baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceFrequencyParamName).value(recurrenceFrequency)
-                        .notNull();
-                baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceIntervalParamName).value(recurrenceInterval)
-                        .integerGreaterThanZero();
-            }
+        Integer recurrenceInterval = null;
+        try {
+            recurrenceInterval = this.fromApiJsonHelper.extractIntegerNamed(StandingInstructionApiConstants.recurrenceIntervalParamName,
+                    element, Locale.getDefault());
+        } catch (InvalidJsonException e) {
+            List<ApiParameterError> errors = new ArrayList<>();
+            errors.add(ApiParameterError.parameterError("validation.msg.invalid.recurrence.interval",
+                    "The parameter recurrenceInterval is invalid.", StandingInstructionApiConstants.recurrenceIntervalParamName, null));
+            throw new PlatformApiDataValidationException(errors);
+        }
+
+        if (isRecurrenceRequired(standingInstructionType)) {
+            baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceIntervalParamName).value(recurrenceInterval)
+                    .integerGreaterThanZero();
         }
 
         final String name = this.fromApiJsonHelper.extractStringNamed(StandingInstructionApiConstants.nameParamName, element);
@@ -226,7 +247,9 @@ public class StandingInstructionDataValidator {
         final String json = command.json();
 
         if (StringUtils.isBlank(json)) {
-            throw new InvalidJsonException();
+            final List<ApiParameterError> errors = new ArrayList<>();
+            errors.add(ApiParameterError.generalError("validation.msg.json.empty", "The request body cannot be empty."));
+            throw new PlatformApiDataValidationException(errors);
         }
 
         final Type typeOfMap = new TypeToken<Map<String, Object>>() {}.getType();
@@ -258,8 +281,17 @@ public class StandingInstructionDataValidator {
         }
 
         if (this.fromApiJsonHelper.parameterExists(StandingInstructionApiConstants.amountParamName, element)) {
-            final BigDecimal transferAmount = this.fromApiJsonHelper
-                    .extractBigDecimalWithLocaleNamed(StandingInstructionApiConstants.amountParamName, element);
+            BigDecimal transferAmount = null;
+            try {
+                transferAmount = this.fromApiJsonHelper.extractBigDecimalWithLocaleNamed(StandingInstructionApiConstants.amountParamName,
+                        element);
+            } catch (InvalidJsonException e) {
+                final List<ApiParameterError> errors = new ArrayList<>();
+                errors.add(ApiParameterError.parameterError("validation.msg.invalid.amount", "The parameter amount is invalid.",
+                        StandingInstructionApiConstants.amountParamName, null));
+                throw new PlatformApiDataValidationException(errors);
+            }
+
             baseDataValidator.reset().parameter(StandingInstructionApiConstants.amountParamName).value(transferAmount).positiveAmount();
 
             if (isAmountRequired(standingInstructionType)) {
@@ -282,22 +314,49 @@ public class StandingInstructionDataValidator {
         }
 
         if (this.fromApiJsonHelper.parameterExists(StandingInstructionApiConstants.recurrenceTypeParamName, element)) {
-            final Integer recurrenceType = this.fromApiJsonHelper
-                    .extractIntegerNamed(StandingInstructionApiConstants.recurrenceTypeParamName, element, Locale.getDefault());
+            Integer recurrenceType = null;
+            try {
+                recurrenceType = this.fromApiJsonHelper.extractIntegerNamed(StandingInstructionApiConstants.recurrenceTypeParamName,
+                        element, Locale.getDefault());
+            } catch (InvalidJsonException e) {
+                final List<ApiParameterError> errors = new ArrayList<>();
+                errors.add(ApiParameterError.parameterError("validation.msg.invalid.recurrence.interval",
+                        "The parameter recurrenceType is invalid.", StandingInstructionApiConstants.recurrenceTypeParamName, null));
+                throw new PlatformApiDataValidationException(errors);
+            }
+
             baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceTypeParamName).value(recurrenceType).notNull()
                     .inMinMaxRange(1, 2);
         }
 
         if (this.fromApiJsonHelper.parameterExists(StandingInstructionApiConstants.recurrenceFrequencyParamName, element)) {
-            final Integer recurrenceFrequency = this.fromApiJsonHelper
-                    .extractIntegerNamed(StandingInstructionApiConstants.recurrenceFrequencyParamName, element, Locale.getDefault());
+            Integer recurrenceFrequency = null;
+            try {
+                recurrenceFrequency = this.fromApiJsonHelper
+                        .extractIntegerNamed(StandingInstructionApiConstants.recurrenceFrequencyParamName, element, Locale.getDefault());
+            } catch (InvalidJsonException e) {
+                final List<ApiParameterError> errors = new ArrayList<>();
+                errors.add(ApiParameterError.parameterError("validation.msg.invalid.recurrence.interval",
+                        "The parameter recurrenceFrequency is invalid.", StandingInstructionApiConstants.recurrenceFrequencyParamName,
+                        null));
+                throw new PlatformApiDataValidationException(errors);
+            }
+
             baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceFrequencyParamName).value(recurrenceFrequency)
                     .inMinMaxRange(0, 3);
         }
 
         if (this.fromApiJsonHelper.parameterExists(StandingInstructionApiConstants.recurrenceIntervalParamName, element)) {
-            final Integer recurrenceInterval = this.fromApiJsonHelper
-                    .extractIntegerNamed(StandingInstructionApiConstants.recurrenceIntervalParamName, element, Locale.getDefault());
+            Integer recurrenceInterval = null;
+            try {
+                recurrenceInterval = this.fromApiJsonHelper.extractIntegerNamed(StandingInstructionApiConstants.recurrenceIntervalParamName,
+                        element, Locale.getDefault());
+            } catch (InvalidJsonException e) {
+                final List<ApiParameterError> errors = new ArrayList<>();
+                errors.add(ApiParameterError.parameterError("validation.msg.invalid.recurrence.interval",
+                        "The parameter recurrenceInterval is invalid.", StandingInstructionApiConstants.recurrenceIntervalParamName, null));
+                throw new PlatformApiDataValidationException(errors);
+            }
 
             if (isRecurrenceRequired(standingInstructionType)) {
                 baseDataValidator.reset().parameter(StandingInstructionApiConstants.recurrenceIntervalParamName).value(recurrenceInterval)
@@ -336,7 +395,14 @@ public class StandingInstructionDataValidator {
             return false;
         }
         StandingInstructionType type = StandingInstructionType.fromInt(standingInstructionType);
-        return type != null && type.isFixedAmoutTransfer();
+        if (type == null) {
+            final List<ApiParameterError> errors = new ArrayList<>();
+            errors.add(
+                    ApiParameterError.parameterError("validation.msg.invalid.instruction.type", "The parameter instructionType is invalid.",
+                            StandingInstructionApiConstants.instructionTypeParamName, standingInstructionType));
+            throw new PlatformApiDataValidationException(errors);
+        }
+        return type.isFixedAmoutTransfer();
     }
 
     /**
@@ -352,6 +418,13 @@ public class StandingInstructionDataValidator {
             return true;
         }
         StandingInstructionType type = StandingInstructionType.fromInt(standingInstructionType);
-        return type != null && !type.isDuesAmoutTransfer();
+        if (type == null) {
+            final List<ApiParameterError> errors = new ArrayList<>();
+            errors.add(
+                    ApiParameterError.parameterError("validation.msg.invalid.instruction.type", "The parameter instructionType is invalid.",
+                            StandingInstructionApiConstants.instructionTypeParamName, standingInstructionType));
+            throw new PlatformApiDataValidationException(errors);
+        }
+        return !type.isDuesAmoutTransfer();
     }
 }
