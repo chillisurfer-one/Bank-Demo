@@ -261,6 +261,9 @@ public class RepaymentPeriod {
      * @return
      */
     public Money getDueInterest() {
+        if (isInterestPaymentGracePeriod()) {
+            return getPaidInterest();
+        }
         if (dueInterestCalculation == null) {
             // Due interest might be the maximum paid if there is pay-off or early repayment
             dueInterestCalculation = Memo.of(
@@ -271,6 +274,24 @@ public class RepaymentPeriod {
                             fixedInterest, reAged, emi });
         }
         return dueInterestCalculation.get();
+    }
+
+    private boolean isInterestPaymentGracePeriod() {
+        Integer interestGrace = loanProductRelatedDetail.getGraceOnInterestPayment();
+        if (interestGrace == null || interestGrace <= 0) {
+            return false;
+        }
+        return getPeriodNumber() <= interestGrace;
+    }
+
+    private int getPeriodNumber() {
+        int periodNumber = 1;
+        RepaymentPeriod current = this;
+        while (current.previous != null) {
+            periodNumber++;
+            current = current.previous;
+        }
+        return periodNumber;
     }
 
     /**
