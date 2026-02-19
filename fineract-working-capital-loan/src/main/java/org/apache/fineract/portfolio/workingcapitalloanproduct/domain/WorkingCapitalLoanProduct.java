@@ -18,6 +18,124 @@
  */
 package org.apache.fineract.portfolio.workingcapitalloanproduct.domain;
 
-public class WorkingCapitalLoanProduct {
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.apache.fineract.infrastructure.core.domain.AbstractPersistableCustom;
+import org.apache.fineract.infrastructure.core.domain.ExternalId;
+import org.apache.fineract.portfolio.delinquency.domain.DelinquencyBucket;
+import org.apache.fineract.portfolio.fund.domain.Fund;
+
+/**
+ * Working Capital Loan Product entity. This is a separate entity from the standard LoanProduct to provide flexibility
+ * for configuring Working Capital loan products without impacting existing loan products.
+ */
+@Entity
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "m_wcp_product", uniqueConstraints = { @UniqueConstraint(columnNames = { "name" }, name = "unq_wcp_name"),
+        @UniqueConstraint(columnNames = { "external_id" }, name = "unq_wcp_external_id"),
+        @UniqueConstraint(columnNames = { "short_name" }, name = "unq_wcp_short_name") })
+public class WorkingCapitalLoanProduct extends AbstractPersistableCustom<Long> {
+
+    // Details category
+    @Column(name = "name", nullable = false)
+    private String name;
+
+    @Column(name = "short_name", nullable = false)
+    private String shortName;
+
+    @Column(name = "external_id", length = 100)
+    private ExternalId externalId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fund_id")
+    private Fund fund;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "delinquency_bucket_classification_id")
+    private DelinquencyBucket delinquencyBucket;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "close_date")
+    private LocalDate closeDate;
+
+    @Column(name = "description")
+    private String description;
+
+    // Currency category
+    @Embedded
+    private WCPCurrencyDetails currencyDetails;
+
+    // Settings category
+    @Embedded
+    private WCPSettingsDetails settingsDetails;
+
+    // Term category
+    @Embedded
+    private WCPTermDetails termDetails;
+
+    // Payment allocation rules
+    @OneToMany(cascade = CascadeType.ALL, mappedBy = "wcpProduct", orphanRemoval = true, fetch = FetchType.EAGER)
+    private List<WCPPaymentAllocationRule> paymentAllocationRules = new ArrayList<>();
+
+    // Configurable attributes
+    @OneToOne(cascade = CascadeType.ALL, mappedBy = "wcpProduct", orphanRemoval = true, fetch = FetchType.EAGER)
+    private WCPConfigurableAttributes configurableAttributes;
+
+    public WorkingCapitalLoanProduct(String name, String shortName, ExternalId externalId, Fund fund, DelinquencyBucket delinquencyBucket,
+            LocalDate startDate, LocalDate closeDate, String description, WCPCurrencyDetails currencyDetails,
+            WCPSettingsDetails settingsDetails, WCPTermDetails termDetails, List<WCPPaymentAllocationRule> paymentAllocationRules,
+            WCPConfigurableAttributes configurableAttributes) {
+        this.name = name;
+        this.shortName = shortName;
+        this.externalId = externalId;
+        this.fund = fund;
+        this.delinquencyBucket = delinquencyBucket;
+        this.startDate = startDate;
+        this.closeDate = closeDate;
+        this.description = description;
+        this.currencyDetails = currencyDetails;
+        this.settingsDetails = settingsDetails;
+        this.termDetails = termDetails;
+        this.paymentAllocationRules = paymentAllocationRules;
+        if (this.paymentAllocationRules != null) {
+            for (WCPPaymentAllocationRule rule : this.paymentAllocationRules) {
+                rule.setWcpProduct(this);
+            }
+        }
+        this.configurableAttributes = configurableAttributes;
+        if (this.configurableAttributes != null) {
+            this.configurableAttributes.setWcpProduct(this);
+        }
+    }
+
+    public void updatePaymentAllocationRules(final List<WCPPaymentAllocationRule> newRules) {
+        this.paymentAllocationRules.clear();
+        if (newRules != null) {
+            for (final WCPPaymentAllocationRule rule : newRules) {
+                rule.setWcpProduct(this);
+                this.paymentAllocationRules.add(rule);
+            }
+        }
+    }
 
 }
