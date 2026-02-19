@@ -1,0 +1,80 @@
+name: Verify API Backward Compatibility
+
+on: [pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  api-compatibility-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    env:
+      TZ: Asia/Kolkata
+
+    steps:
+      - name: Checkout base branch
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v5
+        with:
+          repository: ${{ github.event.pull_request.base.repo.full_name }}
+          ref: ${{ github.event.pull_request.base.ref }}
+          fetch-depth: 0
+          path: baseline
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Generate baseline spec
+        working-directory: baseline
+        run: ./gradlew :fineract-provider:resolve --no-daemon
+
+      - name: Sanitize baseline spec
+        run: |
+          python3 -c "
+          import json, sys
+          spec_path = '${GITHUB_WORKSPACE}/baseline/fineract-provider/build/resources/main/static/fineract.json'
+          with open(spec_path) as f:
+              spec = json.load(f)
+          fixed = 0
+          for path_item in spec.get('paths', {}).values():
+              for op in path_item.values():
+                  if not isinstance(op, dict) or 'requestBody' not in op:
+                      continue
+                  for media in op['requestBody'].get('content', {}).values():
+                      if 'schema' not in media:
+                          media['schema'] = {'type': 'object'}
+                          fixed += 1
+          if fixed:
+              with open(spec_path, 'w') as f:
+                  json.dump(spec, f)
+              print(f'Fixed {fixed} content entries with missing schema')
+          else:
+              print('Baseline spec is clean, no fixes needed')
+          "
+
+      - name: Checkout PR branch
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v5
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          path: current
+
+      - name: Check breaking changes
+        working-directory: current
+        run: |
+          ./gradlew :fineract-provider:checkBreakingChanges \
+            -PapiBaseline="${GITHUB_WORKSPACE}/baseline/fineract-provider/build/resources/main/static/fineract.json" \
+            --no-daemon
+
+      - name: Archive breaking change report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-compatibility-report
+          path: current/fineract-provider/build/swagger-brake/
+          retention-days: 30
