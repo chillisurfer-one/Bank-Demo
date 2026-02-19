@@ -19,6 +19,7 @@
 package org.apache.fineract.portfolio.note.domain;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.apache.fineract.infrastructure.core.data.EnumOptionData;
@@ -37,7 +38,11 @@ public enum NoteType {
     public static final NoteType[] VALUES = values();
 
     private static final Map<Integer, NoteType> BY_ID = Arrays.stream(VALUES).collect(Collectors.toMap(NoteType::getValue, v -> v));
-    private static final Map<String, NoteType> BY_API = Arrays.stream(VALUES).collect(Collectors.toMap(NoteType::getApiUrl, v -> v));
+    private static final Map<String, NoteType> BY_API = new HashMap<>(Arrays.stream(VALUES).collect(Collectors.toMap(NoteType::getApiUrl, v -> v)));
+
+    static {
+        BY_API.put("shareaccounts", SHARE_ACCOUNT);
+    }
 
     private final Integer value;
     private final String code;

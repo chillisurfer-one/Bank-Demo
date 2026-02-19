@@ -21,9 +21,9 @@ package org.apache.fineract.integrationtests.common;
 import com.google.gson.Gson;
 import io.restassured.specification.RequestSpecification;
 import io.restassured.specification.ResponseSpecification;
+import org.apache.fineract.client.models.NoteData;
+import org.apache.fineract.client.models.PostResourceTypeResourceIdNotesResponse;
 import org.apache.fineract.client.util.JSON;
-import org.apache.fineract.portfolio.note.data.NoteCreateResponse;
-import org.apache.fineract.portfolio.note.data.NoteData;
 
 @SuppressWarnings({ "rawtypes", "unchecked" })
 public final class NotesHelper {
@@ -210,11 +210,12 @@ public final class NotesHelper {
     // Example: org.apache.fineract.integrationtests.common.loans.LoanTransactionHelper.disburseLoan(java.lang.Long,
     // org.apache.fineract.client.models.PostLoansLoanIdRequest)
     @Deprecated(forRemoval = true)
-    public static NoteCreateResponse createSavingsNote(RequestSpecification requestSpec, ResponseSpecification responseSpec,
+    public static PostResourceTypeResourceIdNotesResponse createSavingsNote(RequestSpecification requestSpec,
+            ResponseSpecification responseSpec,
             Integer savingsId, String request) {
         final String noteURL = SAVINGS_URL + "/" + savingsId + "/notes?" + Utils.TENANT_IDENTIFIER;
         final String response = Utils.performServerPost(requestSpec, responseSpec, noteURL, request);
-        return GSON.fromJson(response, NoteCreateResponse.class);
+        return GSON.fromJson(response, PostResourceTypeResourceIdNotesResponse.class);
     }
 
     public static NoteData retrieveSavingsNote(RequestSpecification requestSpec, ResponseSpecification responseSpec, Integer savingsId,
@@ -222,6 +223,77 @@ public final class NotesHelper {
         final String noteURL = SAVINGS_URL + "/" + savingsId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
         final String response = Utils.performServerGet(requestSpec, responseSpec, noteURL);
         return GSON.fromJson(response, NoteData.class);
+    }
+
+    public static PostResourceTypeResourceIdNotesResponse updateSavingsNote(RequestSpecification requestSpec,
+            ResponseSpecification responseSpec, Integer savingsId, Integer noteId, String request) {
+        final String noteURL = SAVINGS_URL + "/" + savingsId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        final String response = Utils.performServerPut(requestSpec, responseSpec, noteURL, request);
+        return GSON.fromJson(response, PostResourceTypeResourceIdNotesResponse.class);
+    }
+
+    public static void deleteSavingsNote(RequestSpecification requestSpec, ResponseSpecification responseSpec, Integer savingsId,
+            Integer noteId) {
+        final String noteURL = SAVINGS_URL + "/" + savingsId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        Utils.performServerDelete(requestSpec, responseSpec, noteURL, "");
+    }
+
+    private static final String SAVINGS_TRANSACTION_URL = "/fineract-provider/api/v1/savingsTransactions";
+
+    public static PostResourceTypeResourceIdNotesResponse createSavingsTransactionNote(RequestSpecification requestSpec,
+            ResponseSpecification responseSpec, Integer savingsTransactionId, String request) {
+        final String noteURL = SAVINGS_TRANSACTION_URL + "/" + savingsTransactionId + "/notes?" + Utils.TENANT_IDENTIFIER;
+        final String response = Utils.performServerPost(requestSpec, responseSpec, noteURL, request);
+        return GSON.fromJson(response, PostResourceTypeResourceIdNotesResponse.class);
+    }
+
+    public static NoteData retrieveSavingsTransactionNote(RequestSpecification requestSpec, ResponseSpecification responseSpec,
+            Integer savingsTransactionId, Integer noteId) {
+        final String noteURL = SAVINGS_TRANSACTION_URL + "/" + savingsTransactionId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        final String response = Utils.performServerGet(requestSpec, responseSpec, noteURL);
+        return GSON.fromJson(response, NoteData.class);
+    }
+
+    public static PostResourceTypeResourceIdNotesResponse updateSavingsTransactionNote(RequestSpecification requestSpec,
+            ResponseSpecification responseSpec, Integer savingsTransactionId, Integer noteId, String request) {
+        final String noteURL = SAVINGS_TRANSACTION_URL + "/" + savingsTransactionId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        final String response = Utils.performServerPut(requestSpec, responseSpec, noteURL, request);
+        return GSON.fromJson(response, PostResourceTypeResourceIdNotesResponse.class);
+    }
+
+    public static void deleteSavingsTransactionNote(RequestSpecification requestSpec, ResponseSpecification responseSpec,
+            Integer savingsTransactionId, Integer noteId) {
+        final String noteURL = SAVINGS_TRANSACTION_URL + "/" + savingsTransactionId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        Utils.performServerDelete(requestSpec, responseSpec, noteURL, "");
+    }
+
+    private static final String SHARE_ACCOUNT_URL = "/fineract-provider/api/v1/shareaccounts";
+
+    public static PostResourceTypeResourceIdNotesResponse createShareAccountNote(RequestSpecification requestSpec,
+            ResponseSpecification responseSpec, Integer shareAccountId, String request) {
+        final String noteURL = SHARE_ACCOUNT_URL + "/" + shareAccountId + "/notes?" + Utils.TENANT_IDENTIFIER;
+        final String response = Utils.performServerPost(requestSpec, responseSpec, noteURL, request);
+        return GSON.fromJson(response, PostResourceTypeResourceIdNotesResponse.class);
+    }
+
+    public static NoteData retrieveShareAccountNote(RequestSpecification requestSpec, ResponseSpecification responseSpec,
+            Integer shareAccountId, Integer noteId) {
+        final String noteURL = SHARE_ACCOUNT_URL + "/" + shareAccountId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        final String response = Utils.performServerGet(requestSpec, responseSpec, noteURL);
+        return GSON.fromJson(response, NoteData.class);
+    }
+
+    public static PostResourceTypeResourceIdNotesResponse updateShareAccountNote(RequestSpecification requestSpec,
+            ResponseSpecification responseSpec, Integer shareAccountId, Integer noteId, String request) {
+        final String noteURL = SHARE_ACCOUNT_URL + "/" + shareAccountId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        final String response = Utils.performServerPut(requestSpec, responseSpec, noteURL, request);
+        return GSON.fromJson(response, PostResourceTypeResourceIdNotesResponse.class);
+    }
+
+    public static void deleteShareAccountNote(RequestSpecification requestSpec, ResponseSpecification responseSpec, Integer shareAccountId,
+            Integer noteId) {
+        final String noteURL = SHARE_ACCOUNT_URL + "/" + shareAccountId + "/notes/" + noteId + "?" + Utils.TENANT_IDENTIFIER;
+        Utils.performServerDelete(requestSpec, responseSpec, noteURL, "");
     }
 
 }

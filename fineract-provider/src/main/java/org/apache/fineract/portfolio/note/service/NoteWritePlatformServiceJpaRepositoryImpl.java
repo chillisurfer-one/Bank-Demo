@@ -18,7 +18,6 @@
  */
 package org.apache.fineract.portfolio.note.service;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.fineract.portfolio.client.domain.ClientRepositoryWrapper;
@@ -39,9 +38,13 @@ import org.apache.fineract.portfolio.note.domain.NoteType;
 import org.apache.fineract.portfolio.note.exception.NoteNotFoundException;
 import org.apache.fineract.portfolio.note.exception.NoteResourceNotSupportedException;
 import org.apache.fineract.portfolio.savings.domain.SavingsAccountRepository;
+import org.apache.fineract.portfolio.savings.domain.SavingsAccountTransaction;
+import org.apache.fineract.portfolio.savings.domain.SavingsAccountTransactionRepository;
 import org.apache.fineract.portfolio.savings.exception.SavingsAccountNotFoundException;
+import org.apache.fineract.portfolio.savings.exception.SavingsAccountTransactionNotFoundException;
+import org.apache.fineract.portfolio.shareaccounts.domain.ShareAccount;
+import org.apache.fineract.portfolio.shareaccounts.domain.ShareAccountRepositoryWrapper;
 
-@Slf4j
 public class NoteWritePlatformServiceJpaRepositoryImpl implements NoteWritePlatformService {
 
     private final NoteRepository noteRepository;
@@ -50,16 +53,22 @@ public class NoteWritePlatformServiceJpaRepositoryImpl implements NoteWritePlatf
     private final LoanRepositoryWrapper loanRepository;
     private final LoanTransactionRepository loanTransactionRepository;
     private final SavingsAccountRepository savingsAccountRepository;
+    private final SavingsAccountTransactionRepository savingsAccountTransactionRepository;
+    private final ShareAccountRepositoryWrapper shareAccountRepository;
 
     public NoteWritePlatformServiceJpaRepositoryImpl(final NoteRepository noteRepository, final ClientRepositoryWrapper clientRepository,
             final GroupRepository groupRepository, final LoanRepositoryWrapper loanRepository,
-            final LoanTransactionRepository loanTransactionRepository, final SavingsAccountRepository savingsAccountRepository) {
+            final LoanTransactionRepository loanTransactionRepository, final SavingsAccountRepository savingsAccountRepository,
+            final SavingsAccountTransactionRepository savingsAccountTransactionRepository,
+            final ShareAccountRepositoryWrapper shareAccountRepository) {
         this.noteRepository = noteRepository;
         this.clientRepository = clientRepository;
         this.groupRepository = groupRepository;
         this.loanRepository = loanRepository;
         this.loanTransactionRepository = loanTransactionRepository;
         this.savingsAccountRepository = savingsAccountRepository;
+        this.savingsAccountTransactionRepository = savingsAccountTransactionRepository;
+        this.shareAccountRepository = shareAccountRepository;
     }
 
     @Override
@@ -99,6 +108,20 @@ public class NoteWritePlatformServiceJpaRepositoryImpl implements NoteWritePlatf
                         .orElseThrow(() -> new SavingsAccountNotFoundException(request.getResourceId()));
                 note = noteRepository.saveAndFlush(Note.savingNote(savingAccount, request.getNote()));
                 officeId = savingAccount.getClient().getOffice().getId();
+            }
+            break;
+            case SAVINGS_TRANSACTION: {
+                final SavingsAccountTransaction savingsTransaction = savingsAccountTransactionRepository.findById(request.getResourceId())
+                        .orElseThrow(() -> new SavingsAccountTransactionNotFoundException(null, request.getResourceId()));
+                final var savingsAccount = savingsTransaction.getSavingsAccount();
+                note = noteRepository.saveAndFlush(Note.savingsTransactionNote(savingsAccount, savingsTransaction, request.getNote()));
+                officeId = savingsAccount.getClient().getOffice().getId();
+            }
+            break;
+            case SHARE_ACCOUNT: {
+                final ShareAccount shareAccount = shareAccountRepository.findOneWithNotFoundDetection(request.getResourceId());
+                note = noteRepository.saveAndFlush(Note.shareNote(shareAccount, request.getNote()));
+                officeId = shareAccount.getClient().getOffice().getId();
             }
             break;
             default:
@@ -168,9 +191,18 @@ public class NoteWritePlatformServiceJpaRepositoryImpl implements NoteWritePlatf
                 officeId = savingAccount.getClient().getOffice().getId();
             }
             break;
-            case SHARE_ACCOUNT:
-            case SAVINGS_TRANSACTION:
-                log.error("Not yet implemented: {}", type);
+            case SAVINGS_TRANSACTION: {
+                final var savingsTransaction = savingsAccountTransactionRepository.findById(resourceId)
+                        .orElseThrow(() -> new SavingsAccountTransactionNotFoundException(null, resourceId));
+                note = noteRepository.findBySavingsTransactionAndId(savingsTransaction, noteId);
+                officeId = savingsTransaction.getSavingsAccount().getClient().getOffice().getId();
+            }
+            break;
+            case SHARE_ACCOUNT: {
+                final var shareAccount = shareAccountRepository.findOneWithNotFoundDetection(resourceId);
+                note = noteRepository.findByShareAccountAndId(shareAccount, noteId);
+                officeId = shareAccount.getClient().getOffice().getId();
+            }
             break;
         }
 

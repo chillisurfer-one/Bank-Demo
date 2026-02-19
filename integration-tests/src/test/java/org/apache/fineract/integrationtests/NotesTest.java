@@ -28,6 +28,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import org.apache.fineract.client.models.NoteData;
+import org.apache.fineract.client.models.PostResourceTypeResourceIdNotesResponse;
 import org.apache.fineract.integrationtests.common.ClientHelper;
 import org.apache.fineract.integrationtests.common.CollateralManagementHelper;
 import org.apache.fineract.integrationtests.common.GroupHelper;
@@ -39,8 +41,11 @@ import org.apache.fineract.integrationtests.common.loans.LoanTestLifecycleExtens
 import org.apache.fineract.integrationtests.common.loans.LoanTransactionHelper;
 import org.apache.fineract.integrationtests.common.savings.SavingsAccountHelper;
 import org.apache.fineract.integrationtests.common.savings.SavingsProductHelper;
-import org.apache.fineract.portfolio.note.data.NoteCreateResponse;
-import org.apache.fineract.portfolio.note.data.NoteData;
+import org.apache.fineract.integrationtests.common.savings.SavingsStatusChecker;
+import org.apache.fineract.integrationtests.common.shares.ShareAccountHelper;
+import org.apache.fineract.integrationtests.common.shares.ShareAccountTransactionHelper;
+import org.apache.fineract.integrationtests.common.shares.ShareProductHelper;
+import org.apache.fineract.integrationtests.common.shares.ShareProductTransactionHelper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -217,7 +222,8 @@ public class NotesTest {
 
         // Notes
         final String payload = "{\"note\": \"" + noteText + "\"}";
-        final NoteCreateResponse postNoteResponse = NotesHelper.createSavingsNote(requestSpec, responseSpec, savingsId, payload);
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createSavingsNote(requestSpec, responseSpec, savingsId,
+                payload);
         Assertions.assertNotNull(postNoteResponse);
         Assertions.assertNotNull(postNoteResponse.getResourceId());
 
@@ -387,6 +393,300 @@ public class NotesTest {
         NotesHelper.deleteLoanTransactionNote(requestSpec, responseSpec, loanTransactionId, noteId);
 
         NotesHelper.getLoanTransactionNote(requestSpec, responseSpec404, loanTransactionId, noteId);
+    }
+
+    @Test
+    public void testCreateSavingsTransactionNote() {
+        final String noteText = "this is a test savings transaction note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        final String savingsProductJSON = this.savingsProductHelper.withInterestCompoundingPeriodTypeAsDaily()
+                .withInterestPostingPeriodTypeAsDaily().withInterestCalculationPeriodTypeAsDailyBalance().build();
+        final Integer savingsProductId = SavingsProductHelper.createSavingsProduct(savingsProductJSON, requestSpec, responseSpec);
+        final Integer savingsId = this.savingsAccountHelper.applyForSavingsApplicationOnDate(clientId, savingsProductId, "INDIVIDUAL",
+                testDate);
+        Assertions.assertNotNull(savingsId);
+
+        HashMap savingsStatusHashMap = this.savingsAccountHelper.approveSavingsOnDate(savingsId, testDate);
+        SavingsStatusChecker.verifySavingsIsApproved(savingsStatusHashMap);
+
+        savingsStatusHashMap = this.savingsAccountHelper.activateSavings(savingsId, "01 March 2013");
+        SavingsStatusChecker.verifySavingsIsActive(savingsStatusHashMap);
+
+        Integer depositTransactionId = (Integer) this.savingsAccountHelper.depositToSavingsAccount(savingsId, "500", "01 March 2013",
+                "resourceId");
+        Assertions.assertNotNull(depositTransactionId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createSavingsTransactionNote(requestSpec, responseSpec,
+                depositTransactionId, payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Assertions.assertNotNull(postNoteResponse.getResourceId());
+
+        NoteData getNoteResponse = NotesHelper.retrieveSavingsTransactionNote(requestSpec, responseSpec, depositTransactionId,
+                Math.toIntExact(postNoteResponse.getResourceId()));
+        Assertions.assertNotNull(getNoteResponse);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+    }
+
+    @Test
+    public void testUpdateSavingsTransactionNote() {
+        final String noteText = "this is a test savings transaction note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        final String savingsProductJSON = this.savingsProductHelper.withInterestCompoundingPeriodTypeAsDaily()
+                .withInterestPostingPeriodTypeAsDaily().withInterestCalculationPeriodTypeAsDailyBalance().build();
+        final Integer savingsProductId = SavingsProductHelper.createSavingsProduct(savingsProductJSON, requestSpec, responseSpec);
+        final Integer savingsId = this.savingsAccountHelper.applyForSavingsApplicationOnDate(clientId, savingsProductId, "INDIVIDUAL",
+                testDate);
+        Assertions.assertNotNull(savingsId);
+
+        HashMap savingsStatusHashMap = this.savingsAccountHelper.approveSavingsOnDate(savingsId, testDate);
+        SavingsStatusChecker.verifySavingsIsApproved(savingsStatusHashMap);
+
+        savingsStatusHashMap = this.savingsAccountHelper.activateSavings(savingsId, "01 March 2013");
+        SavingsStatusChecker.verifySavingsIsActive(savingsStatusHashMap);
+
+        Integer depositTransactionId = (Integer) this.savingsAccountHelper.depositToSavingsAccount(savingsId, "500", "01 March 2013",
+                "resourceId");
+        Assertions.assertNotNull(depositTransactionId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createSavingsTransactionNote(requestSpec, responseSpec,
+                depositTransactionId, payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Integer noteId = Math.toIntExact(postNoteResponse.getResourceId());
+        Assertions.assertNotNull(noteId);
+
+        NoteData getNoteResponse = NotesHelper.retrieveSavingsTransactionNote(requestSpec, responseSpec, depositTransactionId, noteId);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+
+        final String updatedNoteText = "this is an updated savings transaction note";
+        final String updatePayload = "{\"note\": \"" + updatedNoteText + "\"}";
+        NotesHelper.updateSavingsTransactionNote(requestSpec, responseSpec, depositTransactionId, noteId, updatePayload);
+
+        getNoteResponse = NotesHelper.retrieveSavingsTransactionNote(requestSpec, responseSpec, depositTransactionId, noteId);
+        Assertions.assertEquals(updatedNoteText, getNoteResponse.getNote());
+    }
+
+    @Test
+    public void testDeleteSavingsTransactionNote() {
+        final String noteText = "this is a test savings transaction note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        final String savingsProductJSON = this.savingsProductHelper.withInterestCompoundingPeriodTypeAsDaily()
+                .withInterestPostingPeriodTypeAsDaily().withInterestCalculationPeriodTypeAsDailyBalance().build();
+        final Integer savingsProductId = SavingsProductHelper.createSavingsProduct(savingsProductJSON, requestSpec, responseSpec);
+        final Integer savingsId = this.savingsAccountHelper.applyForSavingsApplicationOnDate(clientId, savingsProductId, "INDIVIDUAL",
+                testDate);
+        Assertions.assertNotNull(savingsId);
+
+        HashMap savingsStatusHashMap = this.savingsAccountHelper.approveSavingsOnDate(savingsId, testDate);
+        SavingsStatusChecker.verifySavingsIsApproved(savingsStatusHashMap);
+
+        savingsStatusHashMap = this.savingsAccountHelper.activateSavings(savingsId, "01 March 2013");
+        SavingsStatusChecker.verifySavingsIsActive(savingsStatusHashMap);
+
+        Integer depositTransactionId = (Integer) this.savingsAccountHelper.depositToSavingsAccount(savingsId, "500", "01 March 2013",
+                "resourceId");
+        Assertions.assertNotNull(depositTransactionId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createSavingsTransactionNote(requestSpec, responseSpec,
+                depositTransactionId, payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Integer noteId = Math.toIntExact(postNoteResponse.getResourceId());
+        Assertions.assertNotNull(noteId);
+
+        NoteData getNoteResponse = NotesHelper.retrieveSavingsTransactionNote(requestSpec, responseSpec, depositTransactionId, noteId);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+
+        NotesHelper.deleteSavingsTransactionNote(requestSpec, responseSpec, depositTransactionId, noteId);
+
+        NotesHelper.retrieveSavingsTransactionNote(requestSpec, responseSpec404, depositTransactionId, noteId);
+    }
+
+    @Test
+    public void testCreateShareAccountNote() {
+        final String noteText = "this is a test share account note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        Integer savingsAccountId = SavingsAccountHelper.openSavingsAccount(requestSpec, responseSpec, clientId, "1000");
+        Assertions.assertNotNull(savingsAccountId);
+
+        ShareProductHelper shareProductHelper = new ShareProductHelper();
+        final Integer shareProductId = ShareProductTransactionHelper.createShareProduct(shareProductHelper.build(), requestSpec,
+                responseSpec);
+        Assertions.assertNotNull(shareProductId);
+
+        String shareAccountJson = new ShareAccountHelper().withClientId(String.valueOf(clientId))
+                .withProductId(String.valueOf(shareProductId)).withSavingsAccountId(String.valueOf(savingsAccountId))
+                .withSubmittedDate(testDate).withApplicationDate(testDate).withRequestedShares("25").build();
+        final Integer shareAccountId = ShareAccountTransactionHelper.createShareAccount(shareAccountJson, requestSpec, responseSpec);
+        Assertions.assertNotNull(shareAccountId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createShareAccountNote(requestSpec, responseSpec,
+                shareAccountId, payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Assertions.assertNotNull(postNoteResponse.getResourceId());
+
+        NoteData getNoteResponse = NotesHelper.retrieveShareAccountNote(requestSpec, responseSpec, shareAccountId,
+                Math.toIntExact(postNoteResponse.getResourceId()));
+        Assertions.assertNotNull(getNoteResponse);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+    }
+
+    @Test
+    public void testUpdateShareAccountNote() {
+        final String noteText = "this is a test share account note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        Integer savingsAccountId = SavingsAccountHelper.openSavingsAccount(requestSpec, responseSpec, clientId, "1000");
+        Assertions.assertNotNull(savingsAccountId);
+
+        ShareProductHelper shareProductHelper = new ShareProductHelper();
+        final Integer shareProductId = ShareProductTransactionHelper.createShareProduct(shareProductHelper.build(), requestSpec,
+                responseSpec);
+        Assertions.assertNotNull(shareProductId);
+
+        String shareAccountJson = new ShareAccountHelper().withClientId(String.valueOf(clientId))
+                .withProductId(String.valueOf(shareProductId)).withSavingsAccountId(String.valueOf(savingsAccountId))
+                .withSubmittedDate(testDate).withApplicationDate(testDate).withRequestedShares("25").build();
+        final Integer shareAccountId = ShareAccountTransactionHelper.createShareAccount(shareAccountJson, requestSpec, responseSpec);
+        Assertions.assertNotNull(shareAccountId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createShareAccountNote(requestSpec, responseSpec,
+                shareAccountId, payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Integer noteId = Math.toIntExact(postNoteResponse.getResourceId());
+        Assertions.assertNotNull(noteId);
+
+        NoteData getNoteResponse = NotesHelper.retrieveShareAccountNote(requestSpec, responseSpec, shareAccountId, noteId);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+
+        final String updatedNoteText = "this is an updated share account note";
+        final String updatePayload = "{\"note\": \"" + updatedNoteText + "\"}";
+        NotesHelper.updateShareAccountNote(requestSpec, responseSpec, shareAccountId, noteId, updatePayload);
+
+        getNoteResponse = NotesHelper.retrieveShareAccountNote(requestSpec, responseSpec, shareAccountId, noteId);
+        Assertions.assertEquals(updatedNoteText, getNoteResponse.getNote());
+    }
+
+    @Test
+    public void testDeleteShareAccountNote() {
+        final String noteText = "this is a test share account note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        Integer savingsAccountId = SavingsAccountHelper.openSavingsAccount(requestSpec, responseSpec, clientId, "1000");
+        Assertions.assertNotNull(savingsAccountId);
+
+        ShareProductHelper shareProductHelper = new ShareProductHelper();
+        final Integer shareProductId = ShareProductTransactionHelper.createShareProduct(shareProductHelper.build(), requestSpec,
+                responseSpec);
+        Assertions.assertNotNull(shareProductId);
+
+        String shareAccountJson = new ShareAccountHelper().withClientId(String.valueOf(clientId))
+                .withProductId(String.valueOf(shareProductId)).withSavingsAccountId(String.valueOf(savingsAccountId))
+                .withSubmittedDate(testDate).withApplicationDate(testDate).withRequestedShares("25").build();
+        final Integer shareAccountId = ShareAccountTransactionHelper.createShareAccount(shareAccountJson, requestSpec, responseSpec);
+        Assertions.assertNotNull(shareAccountId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createShareAccountNote(requestSpec, responseSpec,
+                shareAccountId, payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Integer noteId = Math.toIntExact(postNoteResponse.getResourceId());
+        Assertions.assertNotNull(noteId);
+
+        NoteData getNoteResponse = NotesHelper.retrieveShareAccountNote(requestSpec, responseSpec, shareAccountId, noteId);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+
+        NotesHelper.deleteShareAccountNote(requestSpec, responseSpec, shareAccountId, noteId);
+
+        NotesHelper.retrieveShareAccountNote(requestSpec, responseSpec404, shareAccountId, noteId);
+    }
+
+    @Test
+    public void testUpdateSavingsNote() {
+        final String noteText = "this is a test savings note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        final String savingsProductJSON = this.savingsProductHelper.withInterestCompoundingPeriodTypeAsDaily()
+                .withInterestPostingPeriodTypeAsDaily().withInterestCalculationPeriodTypeAsDailyBalance().build();
+        final Integer savingsProductId = SavingsProductHelper.createSavingsProduct(savingsProductJSON, requestSpec, responseSpec);
+        final Integer savingsId = this.savingsAccountHelper.applyForSavingsApplicationOnDate(clientId, savingsProductId, "INDIVIDUAL",
+                testDate);
+        Assertions.assertNotNull(savingsId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createSavingsNote(requestSpec, responseSpec, savingsId,
+                payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Integer noteId = Math.toIntExact(postNoteResponse.getResourceId());
+        Assertions.assertNotNull(noteId);
+
+        NoteData getNoteResponse = NotesHelper.retrieveSavingsNote(requestSpec, responseSpec, savingsId, noteId);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+
+        final String updatedNoteText = "this is an updated savings note";
+        final String updatePayload = "{\"note\": \"" + updatedNoteText + "\"}";
+        NotesHelper.updateSavingsNote(requestSpec, responseSpec, savingsId, noteId, updatePayload);
+
+        getNoteResponse = NotesHelper.retrieveSavingsNote(requestSpec, responseSpec, savingsId, noteId);
+        Assertions.assertEquals(updatedNoteText, getNoteResponse.getNote());
+    }
+
+    @Test
+    public void testDeleteSavingsNote() {
+        final String noteText = "this is a test savings note";
+        final String testDate = "01 January 2012";
+
+        final Integer clientId = ClientHelper.createClient(this.requestSpec, this.responseSpec, testDate);
+        Assertions.assertNotNull(clientId);
+
+        final String savingsProductJSON = this.savingsProductHelper.withInterestCompoundingPeriodTypeAsDaily()
+                .withInterestPostingPeriodTypeAsDaily().withInterestCalculationPeriodTypeAsDailyBalance().build();
+        final Integer savingsProductId = SavingsProductHelper.createSavingsProduct(savingsProductJSON, requestSpec, responseSpec);
+        final Integer savingsId = this.savingsAccountHelper.applyForSavingsApplicationOnDate(clientId, savingsProductId, "INDIVIDUAL",
+                testDate);
+        Assertions.assertNotNull(savingsId);
+
+        final String payload = "{\"note\": \"" + noteText + "\"}";
+        final PostResourceTypeResourceIdNotesResponse postNoteResponse = NotesHelper.createSavingsNote(requestSpec, responseSpec, savingsId,
+                payload);
+        Assertions.assertNotNull(postNoteResponse);
+        Integer noteId = Math.toIntExact(postNoteResponse.getResourceId());
+        Assertions.assertNotNull(noteId);
+
+        NoteData getNoteResponse = NotesHelper.retrieveSavingsNote(requestSpec, responseSpec, savingsId, noteId);
+        Assertions.assertEquals(noteText, getNoteResponse.getNote());
+
+        NotesHelper.deleteSavingsNote(requestSpec, responseSpec, savingsId, noteId);
+
+        NotesHelper.retrieveSavingsNote(requestSpec, responseSpec404, savingsId, noteId);
     }
 
 }

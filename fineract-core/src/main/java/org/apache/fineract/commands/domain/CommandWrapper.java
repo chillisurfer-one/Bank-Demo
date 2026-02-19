@@ -201,7 +201,8 @@ public class CommandWrapper {
         boolean isnoteResource = false;
         if (this.entityName.equalsIgnoreCase("CLIENTNOTE") || this.entityName.equalsIgnoreCase("LOANNOTE")
                 || this.entityName.equalsIgnoreCase("LOANTRANSACTIONNOTE") || this.entityName.equalsIgnoreCase("SAVINGNOTE")
-                || this.entityName.equalsIgnoreCase("GROUPNOTE")) {
+                || this.entityName.equalsIgnoreCase("SAVINGTRANSACTIONNOTE") || this.entityName.equalsIgnoreCase("GROUPNOTE")
+                || this.entityName.equalsIgnoreCase("SHAREACCOUNTNOTE")) {
             isnoteResource = true;
         }
         return isnoteResource;
