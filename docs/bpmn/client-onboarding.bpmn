@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  id="Defs_ClientOnboarding" targetNamespace="http://fineract.apache.org/bpmn">
+  <bpmn:process id="ClientOnboarding" name="Digital Client Onboarding" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Onboarding">
+      <bpmn:lane id="Lane_Prospect" name="Prospective Customer"/>
+      <bpmn:lane id="Lane_App" name="Online Banking App"/>
+      <bpmn:lane id="Lane_Core" name="Clients Domain Services"/>
+      <bpmn:lane id="Lane_Compliance" name="Compliance & Accounting"/>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Prospect" name="Prospect launches channel"/>
+    <bpmn:task id="Task_SubmitProfile" name="Submit profile & documents"/>
+    <bpmn:task id="Task_Auth" name="Authenticate / 2FA"/>
+    <bpmn:exclusiveGateway id="Gateway_RequestType" name="Existing profile?"/>
+    <bpmn:task id="Task_FetchProfile" name="Retrieve existing client (ClientReadPlatformService)"/>
+    <bpmn:task id="Task_CreateClient" name="Create client record (Client, ClientDataValidator)"/>
+    <bpmn:task id="Task_AssignStaff" name="Assign office & staff (AppUserClientMapping)"/>
+    <bpmn:task id="Task_KYC" name="Perform KYC & risk scoring (ClientDataValidator, ClientCollateralManagement)"/>
+    <bpmn:exclusiveGateway id="Gateway_KYC" name="KYC outcome"/>
+    <bpmn:task id="Task_RequestDocs" name="Request additional documentation"/>
+    <bpmn:endEvent id="End_OnHold" name="On hold"/>
+    <bpmn:task id="Task_Activate" name="Activate client (ClientStatus)"/>
+    <bpmn:task id="Task_PostLedger" name="Post onboarding fees (AccountingProcessorHelper)"/>
+    <bpmn:task id="Task_Notify" name="Notify customer & CRM"/>
+    <bpmn:endEvent id="End_Completed" name="Client onboarded"/>
+
+    <bpmn:sequenceFlow id="Flow1" sourceRef="Start_Prospect" targetRef="Task_SubmitProfile"/>
+    <bpmn:sequenceFlow id="Flow2" sourceRef="Task_SubmitProfile" targetRef="Task_Auth"/>
+    <bpmn:sequenceFlow id="Flow3" sourceRef="Task_Auth" targetRef="Gateway_RequestType"/>
+    <bpmn:sequenceFlow id="Flow4" sourceRef="Gateway_RequestType" targetRef="Task_FetchProfile">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[existing]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow5" sourceRef="Gateway_RequestType" targetRef="Task_CreateClient">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[new]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow6" sourceRef="Task_CreateClient" targetRef="Task_AssignStaff"/>
+    <bpmn:sequenceFlow id="Flow7" sourceRef="Task_AssignStaff" targetRef="Task_KYC"/>
+    <bpmn:sequenceFlow id="Flow8" sourceRef="Task_FetchProfile" targetRef="Task_KYC"/>
+    <bpmn:sequenceFlow id="Flow9" sourceRef="Task_KYC" targetRef="Gateway_KYC"/>
+    <bpmn:sequenceFlow id="Flow10" sourceRef="Gateway_KYC" targetRef="Task_RequestDocs">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[incomplete]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow11" sourceRef="Task_RequestDocs" targetRef="End_OnHold"/>
+    <bpmn:sequenceFlow id="Flow12" sourceRef="Gateway_KYC" targetRef="Task_Activate">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[approved]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow13" sourceRef="Task_Activate" targetRef="Task_PostLedger"/>
+    <bpmn:sequenceFlow id="Flow14" sourceRef="Task_PostLedger" targetRef="Task_Notify"/>
+    <bpmn:sequenceFlow id="Flow15" sourceRef="Task_Notify" targetRef="End_Completed"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -25,3 +25,6 @@ licenses
 **/.asciidoctor/images/*
 **/.asciidoctor/diagram/*
 **/images/diag-*.svg
+
+### vFunction ###
+.vfunction/

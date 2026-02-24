@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  id="Defs_SavingsLifecycle" targetNamespace="http://fineract.apache.org/bpmn">
+  <bpmn:process id="SavingsLifecycle" name="Savings Lifecycle & Transfers" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Savings">
+      <bpmn:lane id="Lane_Customer" name="Customer"/>
+      <bpmn:lane id="Lane_App" name="Online Banking App"/>
+      <bpmn:lane id="Lane_Savings" name="SavingsAccounts Domain"/>
+      <bpmn:lane id="Lane_GL" name="Accounting"/>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Request" name="Customer selects savings action"/>
+    <bpmn:task id="Task_SelectAction" name="Choose action (open, deposit, transfer)"/>
+    <bpmn:exclusiveGateway id="Gateway_Action" name="Action Type"/>
+
+    <bpmn:task id="Task_Open" name="Open account (ActivateSavingsAccountCommandHandler)"/>
+    <bpmn:task id="Task_GenerateNumber" name="Generate account number (AccountNumberGenerator)"/>
+
+    <bpmn:task id="Task_Deposit" name="Schedule deposit (CalendarInstance, AccountTransferStandingInstruction)"/>
+    <bpmn:task id="Task_Transfer" name="Execute transfer (AccountTransfersReadPlatformServiceImpl)"/>
+
+    <bpmn:task id="Task_Charges" name="Apply charges (ChargeEnumerations)"/>
+    <bpmn:task id="Task_Post" name="Post GL entries (AccountingProcessorForSavingsFactory)"/>
+    <bpmn:task id="Task_Notify" name="Notify customer & update dashboard"/>
+    <bpmn:endEvent id="End_Done" name="Action completed"/>
+
+    <bpmn:sequenceFlow id="SF1" sourceRef="Start_Request" targetRef="Task_SelectAction"/>
+    <bpmn:sequenceFlow id="SF2" sourceRef="Task_SelectAction" targetRef="Gateway_Action"/>
+    <bpmn:sequenceFlow id="SF3" sourceRef="Gateway_Action" targetRef="Task_Open">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[open]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF4" sourceRef="Task_Open" targetRef="Task_GenerateNumber"/>
+    <bpmn:sequenceFlow id="SF5" sourceRef="Gateway_Action" targetRef="Task_Deposit">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[deposit]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF6" sourceRef="Gateway_Action" targetRef="Task_Transfer">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[transfer]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="SF7" sourceRef="Task_GenerateNumber" targetRef="Task_Charges"/>
+    <bpmn:sequenceFlow id="SF8" sourceRef="Task_Deposit" targetRef="Task_Charges"/>
+    <bpmn:sequenceFlow id="SF9" sourceRef="Task_Transfer" targetRef="Task_Charges"/>
+    <bpmn:sequenceFlow id="SF10" sourceRef="Task_Charges" targetRef="Task_Post"/>
+    <bpmn:sequenceFlow id="SF11" sourceRef="Task_Post" targetRef="Task_Notify"/>
+    <bpmn:sequenceFlow id="SF12" sourceRef="Task_Notify" targetRef="End_Done"/>
+  </bpmn:process>
+</bpmn:definitions>

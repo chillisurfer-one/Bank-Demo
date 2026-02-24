@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  id="Defs_LoanServicing" targetNamespace="http://fineract.apache.org/bpmn">
+  <bpmn:process id="LoanServicing" name="Loan Origination & Servicing" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Loan">
+      <bpmn:lane id="Lane_Borrower" name="Borrower"/>
+      <bpmn:lane id="Lane_App" name="Online Banking App"/>
+      <bpmn:lane id="Lane_Loans" name="Loans Domain"/>
+      <bpmn:lane id="Lane_Support" name="Charges & Accounting"/>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Loan" name="Borrower initiates loan action"/>
+    <bpmn:task id="Task_Request" name="Submit loan application / action"/>
+    <bpmn:task id="Task_VerifyEligibility" name="Pre-qualify (ClientStatus, CalendarUtils)"/>
+    <bpmn:task id="Task_ConfigureProduct" name="Select loan product (LoanProduct, AllocationType)"/>
+    <bpmn:task id="Task_CalcSchedule" name="Calculate schedule (AprCalculator, AmortizationMethod)"/>
+    <bpmn:exclusiveGateway id="Gateway_Action" name="Action type"/>
+
+    <bpmn:task id="Task_Disburse" name="Disburse loan (ChangedTransactionDetail, ChargePaymentMode)"/>
+    <bpmn:task id="Task_Adjust" name="Adjust / reschedule (CalendarHistory, AllocationTypeListConverter)"/>
+    <bpmn:task id="Task_Repay" name="Capture repayment (AccountTransferDetails)"/>
+
+    <bpmn:task id="Task_Fees" name="Apply fees & penalties (Charge, ChargeEnumerations)"/>
+    <bpmn:task id="Task_PostGL" name="Post GL entries (AccountingProcessorForLoanFactory)"/>
+    <bpmn:task id="Task_UpdateStatus" name="Update loan status (ClientBusinessEvent, LoanStatus)"/>
+    <bpmn:task id="Task_Notify" name="Notify borrower"/>
+    <bpmn:endEvent id="End_Loan" name="Loan action complete"/>
+
+    <bpmn:sequenceFlow id="LF1" sourceRef="Start_Loan" targetRef="Task_Request"/>
+    <bpmn:sequenceFlow id="LF2" sourceRef="Task_Request" targetRef="Task_VerifyEligibility"/>
+    <bpmn:sequenceFlow id="LF3" sourceRef="Task_VerifyEligibility" targetRef="Task_ConfigureProduct"/>
+    <bpmn:sequenceFlow id="LF4" sourceRef="Task_ConfigureProduct" targetRef="Task_CalcSchedule"/>
+    <bpmn:sequenceFlow id="LF5" sourceRef="Task_CalcSchedule" targetRef="Gateway_Action"/>
+    <bpmn:sequenceFlow id="LF6" sourceRef="Gateway_Action" targetRef="Task_Disburse">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[disbursement]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="LF7" sourceRef="Gateway_Action" targetRef="Task_Adjust">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[adjustment]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="LF8" sourceRef="Gateway_Action" targetRef="Task_Repay">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"><![CDATA[repayment]]></bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="LF9" sourceRef="Task_Disburse" targetRef="Task_Fees"/>
+    <bpmn:sequenceFlow id="LF10" sourceRef="Task_Adjust" targetRef="Task_Fees"/>
+    <bpmn:sequenceFlow id="LF11" sourceRef="Task_Repay" targetRef="Task_Fees"/>
+    <bpmn:sequenceFlow id="LF12" sourceRef="Task_Fees" targetRef="Task_PostGL"/>
+    <bpmn:sequenceFlow id="LF13" sourceRef="Task_PostGL" targetRef="Task_UpdateStatus"/>
+    <bpmn:sequenceFlow id="LF14" sourceRef="Task_UpdateStatus" targetRef="Task_Notify"/>
+    <bpmn:sequenceFlow id="LF15" sourceRef="Task_Notify" targetRef="End_Loan"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  id="Defs_FeesReporting" targetNamespace="http://fineract.apache.org/bpmn">
+  <bpmn:process id="FeesReporting" name="Charges, Accounting & Reporting" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Fees">
+      <bpmn:lane id="Lane_BusinessUser" name="Operations Analyst"/>
+      <bpmn:lane id="Lane_App" name="Online Banking App"/>
+      <bpmn:lane id="Lane_Charges" name="Charges & GL Domains"/>
+      <bpmn:lane id="Lane_Reporting" name="Reporting / BI"/>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Daily" name="Daily cycle start"/>
+    <bpmn:task id="Task_RetrieveEvents" name="Pull business events (BusinessEventNotifierServiceImpl)"/>
+    <bpmn:task id="Task_ClassifyCharges" name="Classify charges (ChargeAppliesTo, ChargeTimeType)"/>
+    <bpmn:task id="Task_MapGL" name="Map to GL (AccountingRule, ChargeToGLAccountMapper)"/>
+    <bpmn:task id="Task_Post" name="Post journal entries (AccountingProcessorHelper)"/>
+    <bpmn:task id="Task_Reconcile" name="Reconcile balances (GLAccounts, AccountingRuleRepository)"/>
+    <bpmn:task id="Task_Report" name="Publish reports (RunreportsApiResource)"/>
+    <bpmn:endEvent id="End_Cycle" name="Reports distributed"/>
+
+    <bpmn:sequenceFlow id="RF1" sourceRef="Start_Daily" targetRef="Task_RetrieveEvents"/>
+    <bpmn:sequenceFlow id="RF2" sourceRef="Task_RetrieveEvents" targetRef="Task_ClassifyCharges"/>
+    <bpmn:sequenceFlow id="RF3" sourceRef="Task_ClassifyCharges" targetRef="Task_MapGL"/>
+    <bpmn:sequenceFlow id="RF4" sourceRef="Task_MapGL" targetRef="Task_Post"/>
+    <bpmn:sequenceFlow id="RF5" sourceRef="Task_Post" targetRef="Task_Reconcile"/>
+    <bpmn:sequenceFlow id="RF6" sourceRef="Task_Reconcile" targetRef="Task_Report"/>
+    <bpmn:sequenceFlow id="RF7" sourceRef="Task_Report" targetRef="End_Cycle"/>
+  </bpmn:process>
+</bpmn:definitions>
