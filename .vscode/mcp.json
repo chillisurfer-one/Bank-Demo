@@ -1,0 +1,11 @@
+{
+    "servers": {
+        "vfunction-mcp": {
+            "url": "http://18.215.118.75/mcp",
+            "headers": {
+                "Authorization": "Basic OTcyZjc0OGMtMDc1My00NDAyLWJiMzktMDY4YmRiNDgxNDhhOmRiMTY5NzI1LWEzMmYtNGJkMy1iYmQ3LTE0NmRkZjBlNjRkOA==",
+                "X-VF-APP": "7674ef59-9d03-41ed-b6bb-bf90be515682"
+            }
+        }
+    }
+}
