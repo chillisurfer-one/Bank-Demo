@@ -1,0 +1,67 @@
+integration:
+  name: loan-servicing
+  description: Loan origination, disbursement, adjustment, and repayment orchestration.
+  owning_domain: Loans
+  source_system: OnlineBankingApp
+  target_system: FineractLoans
+  prerequisites:
+    - ACTIVE client
+    - Product catalog synced
+  endpoints:
+    - name: createLoanApplication
+      method: POST
+      path: /fineract-provider/api/v1/loans
+      purpose: Submit loan request, attach product, schedule preferences, collateral references.
+      request_schema_ref: schemas/loan-create.json
+      response_schema:
+        loanId: integer
+        accountNo: string
+        status: string
+    - name: calculateSchedule
+      method: POST
+      path: /fineract-provider/api/v1/loans?command=calculateLoanSchedule
+      purpose: Use AprCalculator and AmortizationMethod to preview installments.
+      request_schema_ref: schemas/loan-schedule.json
+      response_schema_ref: schemas/loan-schedule-response.json
+    - name: approveLoan
+      method: POST
+      path: /fineract-provider/api/v1/loans/{loanId}?command=approve
+      purpose: Credit officer approval.
+      idempotent: false
+    - name: disburseLoan
+      method: POST
+      path: /fineract-provider/api/v1/loans/{loanId}?command=disburse
+      purpose: Trigger disbursement transaction and charges.
+      request_schema:
+        actualDisbursementDate: date
+        transactionAmount: decimal
+        paymentTypeId: integer
+    - name: repayLoan
+      method: POST
+      path: /fineract-provider/api/v1/loans/{loanId}/transactions?command=repayment
+      purpose: Post borrower repayment leveraging AccountTransferDetails.
+      request_schema:
+        transactionDate: date
+        transactionAmount: decimal
+        paymentTypeId: integer
+      response_schema:
+        transactionId: integer
+        outstandingBalance: decimal
+  data_contract:
+    tables:
+      - loan_accounts
+      - loan_schedules
+      - loan_transactions
+      - charge_applications
+    events:
+      - LOAN_APPROVED
+      - LOAN_DISBURSED
+      - LOAN_REPAID
+  sla:
+    availability: 99.5%
+    latency_p95_ms: 800
+  monitoring:
+    alerts:
+      - name: delinquency-spike
+        rule: >-
+          pct(loans WHERE status='DELINQUENT') > 5%

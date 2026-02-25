@@ -1,0 +1,52 @@
+integration:
+  name: reporting-and-events
+  description: Push-based business events and pull-based reporting to downstream analytics.
+  owning_domain: NotificationApiResource
+  source_system: FineractEventBus
+  target_system: AnalyticsLakehouse
+  event_stream:
+    bus: BusinessEventNotifierServiceImpl
+    transport: Kafka
+    topics:
+      - CLIENT_EVENTS
+      - SAVINGS_EVENTS
+      - LOAN_EVENTS
+      - ACCOUNTING_EVENTS
+    payload_schema_ref: schemas/business-event.avsc
+  subscriptions:
+    - name: realtime-ledger
+      topic: ACCOUNTING_EVENTS
+      consumer_group: ledger-sync
+      retries: exponential
+    - name: onboarding-insights
+      topic: CLIENT_EVENTS
+      consumer_group: analytics-team
+      retries: dlq
+  reporting_api:
+    - name: runReport
+      method: POST
+      path: /fineract-provider/api/v1/runreports/{reportName}
+      purpose: Generate ad-hoc operational reports for dashboards.
+      request_schema:
+        reportParameters: object
+        outputType: PDF|CSV|JSON
+      response_schema:
+        reportRunId: integer
+        downloadUri: string
+    - name: listReports
+      method: GET
+      path: /fineract-provider/api/v1/runreports
+      purpose: Discover available canned reports.
+  data_contract:
+    tables:
+      - business_events
+      - reports_run
+    downstream_sinks:
+      - s3://analytics-lakehouse/raw/events
+      - snowflake.schema.reports
+  monitoring:
+    alerts:
+      - name: event-dlq-growth
+        rule: dlq_messages > 100 in 10 minutes
+      - name: report-latency
+        rule: report generation latency > 2 minutes

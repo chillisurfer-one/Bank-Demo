@@ -1,0 +1,46 @@
+integration:
+  name: charges-and-accounting
+  description: Integration for assessing charges/penalties and posting GL entries.
+  owning_domain: Charges
+  source_system: Loans|Savings|Clients services
+  target_system: AccountingRuleApiResource
+  batch_triggers:
+    - cron: "0 */1 * * *"
+      job: assess-due-charges
+    - cron: "0 0 * * *"
+      job: reconcile-ledger
+  endpoints:
+    - name: listCharges
+      method: GET
+      path: /fineract-provider/api/v1/charges
+      purpose: Sync charge catalog for UI configuration.
+      response_schema:
+        charges: array<Charge>
+    - name: applyCharge
+      method: POST
+      path: /fineract-provider/api/v1/charges/{chargeId}?command=applyCharge
+      purpose: Apply configured charge to an entity (loan/savings/client).
+      request_schema:
+        amount: decimal
+        dueDate: date
+        entityType: string
+        entityId: integer
+    - name: createAccountingEntry
+      method: POST
+      path: /fineract-provider/api/v1/gljournalentries
+      purpose: Post manual adjustments when automated processors fail.
+      request_schema_ref: schemas/gl-entry.json
+  data_contract:
+    tables:
+      - charges
+      - charge_applications
+      - accounting_entries
+    events:
+      - CHARGE_ASSESSED
+      - GL_POSTED
+  controls:
+    - dual_control_required: true
+    - audit_log: immutable business_events payload
+  sla:
+    availability: 99.9%
+    latency_p95_ms: 700

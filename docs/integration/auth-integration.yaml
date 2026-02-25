@@ -1,0 +1,63 @@
+integration:
+  name: authentication-and-2fa
+  description: Centralized authentication for online banking users leveraging AuthenticationApiResource and optional 2FA.
+  owning_domain: Auth
+  source_system: OnlineBankingApp
+  target_system: FineractAuthentication
+  auth:
+    scheme: OAuth2 or HTTP_BASIC
+    token_endpoint: /fineract-provider/api/v1/authentication
+    scopes:
+      - online_banking_user
+      - backoffice_user
+    two_factor:
+      enabled: true
+      methods:
+        - TOTP
+        - SMS_OTP
+  endpoints:
+    - name: initiateLogin
+      method: POST
+      path: /fineract-provider/api/v1/authentication
+      purpose: Exchange credentials for session token and challenge 2FA when enabled.
+      request_schema:
+        username: string
+        password: string
+        deviceId: string
+      response_schema:
+        accessToken: string
+        refreshToken: string
+        expiresInSeconds: integer
+        challengeId: string | null
+      idempotent: false
+      retry_policy: none
+    - name: verifySecondFactor
+      method: POST
+      path: /fineract-provider/api/v1/authentication/challenges/{challengeId}
+      purpose: Verify OTP code to finalize login session.
+      request_schema:
+        otpCode: string
+      response_schema:
+        accessToken: string
+        refreshToken: string
+        expiresInSeconds: integer
+      idempotent: false
+      retry_policy: up-to-3
+  data_contract:
+    tables:
+      - app_users
+      - staff
+    events:
+      - USER_AUTHENTICATED
+      - USER_LOCKED
+  sla:
+    availability: 99.9%
+    latency_p95_ms: 400
+  monitoring:
+    log_correlation_id: X-Request-Id
+    alerts:
+      - name: excessive-login-failures
+        rule: >-
+          5 failed attempts per user in 15 minutes
+      - name: totp-drifts
+        rule: drift > 2 intervals

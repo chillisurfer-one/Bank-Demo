@@ -1,0 +1,59 @@
+integration:
+  name: savings-operations
+  description: Customer savings lifecycle covering account activation, standing instructions, and transfers.
+  owning_domain: SavingsAccounts
+  source_system: OnlineBankingApp
+  target_system: FineractSavings
+  dependencies:
+    - ClientOnboarding
+    - AccountingProcessorForSavings
+  endpoints:
+    - name: createSavingsAccount
+      method: POST
+      path: /fineract-provider/api/v1/savingsaccounts
+      purpose: Configure savings product, link to client, and generate account number.
+      request_schema_ref: schemas/savings-create.json
+      response_schema:
+        savingsId: integer
+        accountNo: string
+        status: string
+      idempotent: true
+    - name: activateSavingsAccount
+      method: POST
+      path: /fineract-provider/api/v1/savingsaccounts/{accountId}?command=activate
+      purpose: Move account to ACTIVE once initial deposit cleared.
+      idempotent: false
+    - name: createStandingInstruction
+      method: POST
+      path: /fineract-provider/api/v1/accounttransfers/standinginstructions
+      purpose: Capture recurring transfers using CalendarInstance schedules.
+      request_schema:
+        fromAccountId: integer
+        toAccountId: integer
+        amount: decimal
+        recurrence: string
+      response_schema:
+        instructionId: integer
+    - name: executeAccountTransfer
+      method: POST
+      path: /fineract-provider/api/v1/accounttransfers
+      purpose: Real-time transfers between savings/loan accounts.
+      request_schema_ref: schemas/account-transfer.json
+      response_schema:
+        transferId: integer
+        status: string
+  data_contract:
+    tables:
+      - savings_accounts
+      - savings_standing_instructions
+      - savings_transactions
+      - account_transfers
+    events:
+      - SAVINGS_ACTIVATE
+      - SAVINGS_TRANSFER_EXECUTED
+  controls:
+    - constraint: account balance >= transfer amount
+    - constraint: standing instruction next_run_date maintained by scheduler
+  sla:
+    availability: 99.7%
+    latency_p95_ms: 500

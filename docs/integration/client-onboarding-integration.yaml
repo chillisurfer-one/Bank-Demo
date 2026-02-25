@@ -1,0 +1,60 @@
+integration:
+  name: client-onboarding
+  description: API orchestration for digital KYC and client creation leveraging Clients domain services.
+  owning_domain: Clients
+  source_system: OnlineBankingApp
+  target_system: FineractClients
+  prerequisites:
+    - authenticated user session
+    - office assignment resolution
+  endpoints:
+    - name: searchExistingClient
+      method: GET
+      path: /fineract-provider/api/v1/clients?externalId={externalId}
+      purpose: Detect duplicate or existing profiles by external reference.
+      idempotent: true
+      response_schema:
+        clients: array<ClientSummary>
+    - name: createClient
+      method: POST
+      path: /fineract-provider/api/v1/clients
+      purpose: Persist new client, assign office/staff, capture risk score.
+      request_schema_ref: schemas/client-create.json
+      response_schema_ref: schemas/client.json
+      idempotent: true (Idempotency-Key header)
+    - name: uploadKycDocument
+      method: POST
+      path: /fineract-provider/api/v1/clients/{clientId}/documents
+      purpose: Attach KYC evidence for verification workflows.
+      request_schema:
+        fileName: string
+        description: string
+        file: binary
+      response_schema:
+        documentId: integer
+    - name: approveClient
+      method: POST
+      path: /fineract-provider/api/v1/clients/{clientId}?command=activate
+      purpose: Transition client to ACTIVE once KYC passes.
+      idempotent: false
+  data_contract:
+    tables:
+      - clients
+      - client_documents
+      - client_collateral
+    events:
+      - CLIENT_CREATE
+      - CLIENT_ACTIVATE
+  validation_rules:
+    - rule: externalId unique per tenant
+    - rule: mandatory documents per kyc_level
+    - rule: risk_score between 0 and 100
+  sla:
+    availability: 99.5%
+    latency_p95_ms: 600
+  monitoring:
+    dashboards:
+      - name: onboarding-funnel
+        metrics:
+          - submissions_per_hour
+          - approval_rate
